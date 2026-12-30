@@ -193,11 +193,13 @@ nav button[aria-selected=true]{background:var(--ink);color:#fff}
 /* ---- 計算の中身 ---- */
 const Core = (() => {
   const VULGAR = {'½':'1/2','⅓':'1/3','⅔':'2/3','¼':'1/4','¾':'3/4','⅕':'1/5','⅛':'1/8'};
+  /* 「一片」「大さじ一」「ひとかけ」。文章の中の漢数字には触らない */
+  const KANJI = /((?:^|[\s　…:：])(?:約|各)?(?=(?:[一二三四五六七八九](?:個|本|枚|片|株|束|袋|缶|丁|玉|尾|杯|房|節|把|膳|合|切れ|かけ|つ|パック|カップ)|(?:ひと|ふた)(?:かけ|切れ|袋|パック))(?:分|半)?(?:$|[\s　(（]))|(?:さじ|カップ)(?=[一二三四五六七八九](?:杯|$|[\s　(（])))([一二三四五六七八九]|ひと|ふた)/g;
   const normalize = s => s
     .replace(/[０-９Ａ-Ｚａ-ｚ．／]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
     .replace(/(\d)\s*([½⅓⅔¼¾⅕⅛])/g, (_, a, b) => a + 'と' + VULGAR[b])
     .replace(/[½⅓⅔¼¾⅕⅛]/g, c => VULGAR[c])
-    .replace(/⁄/g, '/').replace(/㎏/g, 'kg').replace(/㎖/g, 'ml').replace(/㏄/g, 'cc')
+    .replace(KANJI, (_, a, n) => a + (n === 'ひと' ? 1 : n === 'ふた' ? 2 : '一二三四五六七八九'.indexOf(n) + 1)).replace(/⁄/g, '/').replace(/㎏/g, 'kg').replace(/㎖/g, 'ml').replace(/㏄/g, 'cc')
     .replace(/(\d)\s*[~～〜]\s*(?=\d)/g, '$1〜')
     .replace(/(\d)\s*[-–−]\s*(?=\d)/g, '$1〜');
 
@@ -210,7 +212,9 @@ const Core = (() => {
   const T = '(?:\\d+(?:\\.\\d+)?分(?:\\d+秒|半)?|\\d+秒)';
   const TR = `(?:\\d+〜)?${T}(?:〜${T})?`;
 
+  const PER = `1人(?:分|前)(?:あたり|につき)?\\s*約?\\s*${N}\\s*(?:${METRIC}|kcal)`;
   const QTY = new RegExp([
+    PER, /* 「1人前150g」は1人ぶんの説明なので変えない */
     `(?<serv>${R})\\s*(?<servU>人分|人前|名分)`,
     `(?<spU>大さじ|大匙|おおさじ|小さじ|小匙|こさじ)\\s*(?<sp>${R})\\s*杯?(?<spH>半)?`,
     `(?<![一-龠ぁ-んァ-ヶ])(?<abU>[大小])(?<ab>${R})(?!\\s*(?:${COUNT}|${METRIC}|分|秒))`,
@@ -251,8 +255,13 @@ const Core = (() => {
     if (t < 0.1) return ['少々', true];
     if (t < 2.95) { const [s, ok] = frac(t); return s === '3' ? ['大さじ1', ok] : ['小さじ' + s, ok]; }
     const T = t / 3, half = Math.round(T * 2) / 2;
-    if (near(T, half) || T >= 10) { const [s, ok] = frac(half); return ['大さじ' + s, ok && near(T, half)]; }
-    let w = Math.floor(T + 1e-6); const [s, ok] = frac(t - w * 3);
+    if (near(T, half)) return ['大さじ' + frac(half)[0], true];
+    let w = Math.floor(T + 1e-6), rest = t - w * 3;
+    if (T >= 10) { /* 多いときは、端数を小さじ1杯単位にする */
+      const n = Math.round(rest), ok = near(rest, n);
+      return ['大さじ' + (n === 3 ? w + 1 : w) + (n % 3 ? 'と小さじ' + n : ''), ok];
+    }
+    const [s, ok] = frac(rest);
     if (s === '3') return ['大さじ' + (w + 1), ok];
     return [`大さじ${w}と小さじ${s}`, ok];
   }
@@ -308,7 +317,7 @@ const Core = (() => {
   const MORE = new RegExp(`((?:さらに|もう|追加で|再度)[^\\d\\n。]{0,10})(${TR})`, 'g');
 
   function detect(text) {
-    const m = normalize(text).match(new RegExp(`(${R})\\s*(?:人分|人前|名分)`));
+    const m = normalize(text).replace(new RegExp(PER, 'g'), '').match(new RegExp(`(${R})\\s*(?:人分|人前|名分)`));
     if (!m) return null;
     const a = range(m[1], 1); return a.reduce((x, y) => x + y) / a.length;
   }
@@ -325,7 +334,7 @@ const Core = (() => {
       const l = src[i].trim();
       if (!l) { if (out.length && out[out.length - 1]) out.push(''); continue; }
       let j = i + 1; while (j < src.length && !src[j].trim()) j++;
-      if (j < src.length && l.length <= 30 && !/[。！？!?]$|^\d+[.．)）]?$/.test(l) && !hasAmount(l) && isAmount(src[j])) { out.push(l + '　' + src[j].trim()); i = j; }
+      if (j < src.length && l.length <= 30 && !/[。！？!?]$|^\d+[.．)）]?$/.test(l) && !hasAmount(l.replace(/[(（][^)）]*[)）]/g, '')) && isAmount(src[j])) { out.push(l + '　' + src[j].trim()); i = j; }
       else out.push(src[i]);
     }
     while (out.length && !out[out.length - 1]) out.pop();
@@ -362,7 +371,7 @@ const Core = (() => {
         return [{ t: homeW + 'W', k: 'w' }, { t: m[2], keep: 1 }, { t: timeRange(m[3], ratioW), k: 'w' }];
       });
       if (ratioW && ratioW !== 1) split(MORE, m => [{ t: m[1], keep: 1 }, { t: timeRange(m[2], ratioW), k: 'w' }]);
-      if (k !== 1) {
+      if (k !== 1 && !/^[\s・●]*(?:塩分|食塩相当量|カロリー|エネルギー|たんぱく質|タンパク質|脂質|糖質|炭水化物|食物繊維)(?:相当量)?[\s　:：…（(約]*[\d.]/.test(line)) {
         split(QTY, (m, s) => {
           const r = convertQty(m.groups, k, src, home); if (!r) return null;
           info.qty++;
