@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>うちサイズ</title>
+<meta name="description" content="レシピの分量と電子レンジの時間を、うちの人数・うちのワット数に変換します。">
+<meta name="theme-color" content="#F3FBFC">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="うちサイズ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --panel:#F3FBFC; --lcd:#BFF2F6; --key:#DDF5F6; --aqua:#86E5E3;
+  --ink:#10363B; --soft:#4A6B70; --line:#CBE6E8; --pink:#DB0075; --white:#fff;
+  --num:ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--panel);color:var(--ink);line-height:1.6;
+  font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 92px) calc(env(safe-area-inset-left) + 16px)}
+main{max-width:960px;margin:0 auto}
+button,input,textarea{font:inherit;color:inherit;border-radius:0}
+button{border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h2{font-size:15px;font-weight:600;line-height:1.4}
+input{-moz-appearance:textfield;appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+
+/* 液晶 */
+.lcd{background:var(--lcd);border:2px solid var(--ink);border-radius:14px;padding:16px}
+
+/* 分量 */
+.serv{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+.serv>div{text-align:center}
+.serv label{display:block;font-size:14px;font-weight:600}
+.step{display:flex;align-items:center;justify-content:center;gap:2px}
+.step button{width:44px;height:48px;font-size:26px;line-height:1;font-family:var(--num);border-radius:10px}
+.step button:active{background:var(--aqua)}
+.step input{width:58px;height:52px;border:0;border-bottom:2px solid var(--ink);background:none;text-align:center;
+  font:600 36px/1 var(--num);padding:0}
+#home{color:var(--pink)}
+.tri{width:0;height:0;border:9px solid transparent;border-left:13px solid var(--ink);border-right:0;margin-top:22px}
+#ratio{text-align:center;font-size:14px;margin-top:10px}
+.cols{display:grid;gap:22px;margin-top:20px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.bar div{display:flex;gap:8px}
+.small{background:var(--key);border-radius:10px;padding:0 14px;height:40px;font-size:15px;font-weight:600}
+.small:active{background:var(--aqua)}
+textarea{display:block;width:100%;height:190px;resize:vertical;border:2px solid var(--line);border-radius:12px;background:var(--white);
+  padding:12px 14px;font-size:16px;line-height:1.7}
+textarea:focus{outline:0;border-color:var(--ink)}
+textarea::placeholder{color:#6F8C90;opacity:1}
+#out{list-style:none;padding:0;font-size:18px;line-height:1.55;border-top:2px solid var(--ink)}
+#out li{padding:9px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#out li.gap{padding:5px;}
+#out b{font-family:var(--num);font-weight:700;color:var(--pink)}
+#out b.w{color:var(--ink);background:var(--lcd);border-radius:5px;padding:1px 5px}
+.note{font-size:14px;color:var(--soft);margin-top:10px}
+
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.tools .small{padding:0;font-size:14px}
+.tools [aria-expanded=true]{background:var(--ink);color:#fff}
+#pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+#pad button{height:46px;border-radius:10px;background:var(--key);font:600 16px/1 var(--num);user-select:none;-webkit-user-select:none}
+#pad .n{background:var(--white);box-shadow:inset 0 0 0 2px var(--line);font-size:21px}
+#pad .nl{grid-column:span 2;background:var(--pink);color:#fff}
+#pad button:active{background:var(--aqua);color:var(--ink)}
+.padon #txt{height:128px}
+
+/* 写真 */
+#shot{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:var(--panel);color:var(--ink);
+  padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+#shot[open]{display:flex;flex-direction:column;gap:12px}
+#shot h2{text-align:center;font-size:17px}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#cv{touch-action:none;display:block;border-radius:6px}
+#shot-s{text-align:center;font-size:15px;min-height:1.6em}
+.acts{display:flex;gap:8px;max-width:520px;width:100%;margin:0 auto}
+.acts button{flex:1;height:52px;padding:0}
+.acts .go{background:var(--pink);color:#fff;flex:1.3}
+.acts button:disabled{opacity:.4}
+
+/* レンジ */
+#p-range{max-width:480px;margin:0 auto}
+#range-lcd{text-align:center}
+#range-lcd p:first-child{font-size:17px;font-weight:600}
+#seg{height:92px;margin:10px auto 8px;display:block;max-width:100%}
+#seg .on{fill:var(--ink)} #seg .off{fill:var(--ink);opacity:.055}
+#exact{font-size:14px;min-height:1.6em}
+.grp{margin-top:20px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.keys button,.keys input{height:50px;width:100%;border:0;border-radius:10px;background:var(--key);text-align:center;
+  font:600 18px/1 var(--num);padding:0}
+.keys input::placeholder{color:var(--soft);opacity:1;font-size:16px}
+.keys button:active{background:var(--aqua)}
+.keys .sel{background:var(--pink);color:#fff}
+.time{display:flex;align-items:baseline;gap:6px;font-size:18px;font-weight:600;margin-top:4px}
+.time input{width:74px;height:52px;border:0;border-bottom:2px solid var(--ink);background:none;text-align:center;font:600 34px/1 var(--num);padding:0}
+
+/* 切り替え */
+nav{position:fixed;inset:auto 0 0 0;background:var(--white);border-top:2px solid var(--ink);
+  padding:8px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 16px)}
+nav div{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:480px;margin:0 auto}
+nav button{height:52px;border-radius:12px;font-size:17px;font-weight:600}
+nav button[aria-selected=true]{background:var(--ink);color:#fff}
+
+@media(min-width:760px){
+  body{padding-top:32px}
+  #serv-lcd{max-width:480px;margin:0 auto}
+  .cols{grid-template-columns:1fr 1fr;gap:32px;margin-top:28px}
+  textarea{height:min(52vh,520px)}
+}
+@media(max-width:350px){.step button{width:36px}.step input{width:48px;font-size:30px}}
+</style>
+</head>
+<body>
+<main>
+<h1 class="vh">うちサイズ</h1>
+
+<section id="p-recipe" role="tabpanel" aria-labelledby="t-recipe">
+  <div class="lcd" id="serv-lcd">
+    <div class="serv">
+      <div>
+        <label for="src">レシピは</label>
+        <div class="step"><button data-t="src" data-d="-1" aria-label="レシピの人数を減らす">−</button><input id="src" inputmode="decimal" autocomplete="off"><button data-t="src" data-d="1" aria-label="レシピの人数を増やす">+</button></div>
+        <span>人分</span>
+      </div>
+      <div class="tri" aria-hidden="true"></div>
+      <div>
+        <label for="home">うちは</label>
+        <div class="step"><button data-t="home" data-d="-1" aria-label="うちの人数を減らす">−</button><input id="home" inputmode="decimal" autocomplete="off"><button data-t="home" data-d="1" aria-label="うちの人数を増やす">+</button></div>
+        <span>人分</span>
+      </div>
+    </div>
+    <p id="ratio"></p>
+  </div>
+  <div class="cols">
+    <div>
+      <h2><label for="txt">レシピの分量</label></h2>
+      <div class="tools"><button class="small" id="photo">写真から</button><button class="small" id="padbtn" aria-expanded="false" aria-controls="pad">ボタン入力</button><button class="small" id="paste">貼り付け</button><button class="small" id="clear">消す</button></div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <textarea id="txt" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="材料（2人分）&#10;鶏もも肉 300g&#10;しょうゆ 大さじ1と1/2&#10;卵 1個"></textarea>
+      <p class="note" id="ocrnote" role="status" hidden></p>
+      <div id="pad" hidden></div>
+    </div>
+    <div id="res">
+      <div class="bar"><h2>うちの分量</h2><div><button class="small" id="copy">コピー</button></div></div>
+      <ul id="out"></ul>
+      <p class="note" id="note"></p>
+    </div>
+  </div>
+</section>
+
+<section id="p-range" role="tabpanel" aria-labelledby="t-range" hidden>
+  <div class="lcd" id="range-lcd" aria-live="polite">
+    <p id="lcd-w"></p>
+    <svg id="seg" role="img"></svg>
+    <p id="exact"></p>
+  </div>
+  <div class="grp"><h2>レシピの時間</h2>
+    <div class="time"><input id="min" inputmode="numeric" autocomplete="off" aria-label="分"><span>分</span><input id="sec" inputmode="numeric" autocomplete="off" aria-label="秒"><span>秒</span></div>
+    <div class="keys"><button data-s="600">+10分</button><button data-s="60">+1分</button><button data-s="10">+10秒</button><button data-s="0">消す</button></div>
+  </div>
+  <div class="grp"><h2>レシピのワット数</h2><div class="keys" id="w-src"></div></div>
+  <div class="grp"><h2>うちのレンジ</h2><div class="keys" id="w-home"></div></div>
+</section>
+</main>
+
+<dialog id="shot" aria-labelledby="shot-t">
+  <h2 id="shot-t">材料のところを指で囲んでください</h2>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <p id="shot-s" role="status"></p>
+  <div class="acts"><button class="small" id="shot-x">やめる</button><button class="small" id="shot-r">回す</button><button class="small" id="shot-add">続きに足す</button><button class="small go" id="shot-go">読み取る</button></div>
+</dialog>
+
+<nav><div role="tablist">
+  <button role="tab" id="t-recipe" aria-controls="p-recipe">分量</button>
+  <button role="tab" id="t-range" aria-controls="p-range">電子レンジ</button>
+</div></nav>
+
+<script id="core">
+/* ---- 計算の中身 ---- */
+const Core = (() => {
+  const VULGAR = {'½':'1/2','⅓':'1/3','⅔':'2/3','¼':'1/4','¾':'3/4','⅕':'1/5','⅛':'1/8'};
+  const normalize = s => s
+    .replace(/[０-９Ａ-Ｚａ-ｚ．／]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/(\d)\s*([½⅓⅔¼¾⅕⅛])/g, (_, a, b) => a + 'と' + VULGAR[b])
+    .replace(/[½⅓⅔¼¾⅕⅛]/g, c => VULGAR[c])
+    .replace(/⁄/g, '/').replace(/㎏/g, 'kg').replace(/㎖/g, 'ml').replace(/㏄/g, 'cc')
+    .replace(/(\d)\s*[~～〜]\s*(?=\d)/g, '$1〜')
+    .replace(/(\d)\s*[-–−]\s*(?=\d)/g, '$1〜');
+
+  const N = '(?:\\d+(?:と|・|\\+| )\\d+/\\d+|\\d+/\\d+|\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)';
+  const R = `(?<![\\d./])${N}(?:〜${N})?(?![\\d./])`;
+  const METRIC = 'グラム|ミリリットル|g|ml|cc|mg|dl';
+  const BIG = 'キログラム|キロ|リットル|kg|l';
+  const COUNT = 'カップ|パック|ブロック|つまみ|つかみ|にぎり|かけら|かけ|切れ|さや|びん|個|コ|ヶ|本|枚|片|株|束|袋|缶|丁|玉|尾|匹|杯|房|節|把|膳|斤|箱|粒|滴|羽|枝|塊|瓶|合|食|皿|つ';
+  const HALF = '個|本|枚|片|株|束|袋|缶|丁|玉|房|合|カップ|パック';
+  const T = '(?:\\d+(?:\\.\\d+)?分(?:\\d+秒|半)?|\\d+秒)';
+  const TR = `(?:\\d+〜)?${T}(?:〜${T})?`;
+
+  const QTY = new RegExp([
+    `(?<serv>${R})\\s*(?<servU>人分|人前|名分)`,
+    `(?<spU>大さじ|大匙|おおさじ|小さじ|小匙|こさじ)\\s*(?<sp>${R})\\s*杯?(?<spH>半)?`,
+    `(?<![一-龠ぁ-んァ-ヶ])(?<abU>[大小])(?<ab>${R})(?!\\s*(?:${COUNT}|${METRIC}|分|秒))`,
+    `カップ\\s*(?<cup>${R})(?!\\s*(?:${METRIC}))\\s*杯?(?<cupH>半)?`,
+    `(?<met>${R})\\s*(?<metU>${METRIC})(?![a-z]|入り|あたり|当たり|以上|以下)`,
+    `(?<big>${R})\\s*(?<bigU>${BIG})(?![a-z]|サイズ|玉|入り|あたり)`,
+    `(?<cnt>${R})\\s*(?<cntU>${COUNT})(?<cntH>半)?(?!ずつ|目|割|折|切り|おろし|入り|あたり|に(?:切|分|割|おろ|ちぎ|折|カット|な|し|す))`,
+    `(?<![\\d前後])半(?<hfU>${HALF})(?!ずつ|に)`
+  ].join('|'), 'gi');
+
+  const val = s => {
+    s = s.replace(/,/g, '');
+    const m = s.match(/^(?:(\d+)(?:と|・|\+| ))?(\d+)\/(\d+)$/);
+    return m ? (+m[1] || 0) + m[2] / m[3] : +s;
+  };
+  const near = (a, b) => Math.abs(a - b) < 0.012;
+
+  /* 台所で量れる分数にする。[文字, ぴったりか] */
+  function frac(v) {
+    if (v < 0.23) { const n = Math.round(1 / v); return ['1/' + n, near(v, 1 / n)]; }
+    if (v >= 10) {
+      const f = Math.floor(v + 0.012);
+      if (near(v - f, .5)) return [f + 'と1/2', true];
+      const r = Math.round(v); return ['' + r, near(v, r)];
+    }
+    let w = Math.floor(v + 1e-6), f = v - w, best = null;
+    for (const [s, x] of [['', 0], ['1/4', .25], ['1/3', 1/3], ['1/2', .5], ['2/3', 2/3], ['3/4', .75], ['+', 1]])
+      if (!best || Math.abs(f - x) < Math.abs(f - best[1])) best = [s, x];
+    const ok = near(f, best[1]);
+    if (best[0] === '+') return ['' + (w + 1), ok];
+    if (!best[0]) return ['' + w, ok];
+    return [w ? w + 'と' + best[0] : best[0], ok];
+  }
+  const dec = v => '' + (v >= 10 ? Math.round(v) : Math.max(.1, Math.round(v * 10) / 10));
+
+  /* さじ。t は小さじ換算 */
+  function spoon(t) {
+    if (t < 0.1) return ['少々', true];
+    if (t < 2.95) { const [s, ok] = frac(t); return s === '3' ? ['大さじ1', ok] : ['小さじ' + s, ok]; }
+    const T = t / 3, half = Math.round(T * 2) / 2;
+    if (near(T, half) || T >= 10) { const [s, ok] = frac(half); return ['大さじ' + s, ok && near(T, half)]; }
+    let w = Math.floor(T + 1e-6); const [s, ok] = frac(t - w * 3);
+    if (s === '3') return ['大さじ' + (w + 1), ok];
+    return [`大さじ${w}と小さじ${s}`, ok];
+  }
+
+  const range = (s, k, half) => s.split('〜').map(x => (val(x) + (half ? .5 : 0)) * k);
+  function join(list, pre, post) {
+    const s = [...new Set(list.map(x => x[0]))].join('〜');
+    return [pre + s + post, list.every(x => x[1])];
+  }
+
+  function convertQty(g, k, src, home) {
+    if (g.serv) {
+      const v = val(g.serv.split('〜')[0]), a = range(g.serv, 1), mid = a.reduce((x, y) => x + y) / a.length;
+      if (mid === src || v === src) return [home + g.servU, true];
+      return [a.map(x => dec(x * k)).join('〜') + g.servU, true];
+    }
+    if (g.sp || g.ab) {
+      const big = /大|おお/.test(g.spU || g.abU), a = range(g.sp || g.ab, k * (big ? 3 : 1));
+      if (g.spH) a[a.length - 1] += .5 * k * (big ? 3 : 1);
+      return join(a.map(spoon), '', '');
+    }
+    if (g.cup) return join(range(g.cup, k, g.cupH).map(frac), 'カップ', '');
+    if (g.met) return [range(g.met, k).map(dec).join('〜') + g.metU, true];
+    if (g.big) {
+      const a = range(g.big, k);
+      if (Math.max(...a) < 1) return [a.map(x => dec(x * 1000)).join('〜') + (/k|キロ/i.test(g.bigU) ? 'g' : 'ml'), true];
+      return [a.map(x => '' + Math.round(x * 100) / 100).join('〜') + g.bigU, true];
+    }
+    if (g.cnt) return join(range(g.cnt, k, g.cntH).map(frac), '', g.cntU);
+    if (g.hfU) return join([frac(.5 * k)], '', g.hfU);
+  }
+
+  /* 電子レンジ */
+  const secs = s => {
+    const m = s.match(/^(?:([\d.]+)分)?(?:(\d+)秒)?(半)?$/);
+    return m ? (+m[1] || 0) * 60 + (+m[2] || 0) + (m[3] ? 30 : 0) : 0;
+  };
+  const round10 = s => s <= 0 ? 0 : Math.max(10, Math.floor(s / 10 + .5 + 1e-9) * 10);
+  const time = s => { s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return (m ? m + '分' : '') + (r || !m ? r + '秒' : ''); };
+  const timeRange = (s, k) => [...new Set(s.split('〜').map((x, i, a) =>
+    time(round10(secs(/^\d+$/.test(x) ? x + (a[i + 1].includes('分') ? '分' : '秒') : x) * k))))].join('〜');
+
+  const WATT = new RegExp(`(\\d{3,4})\\s*(?:W|ワット)([^\\d\\n。]{0,14})(${TR})`, 'gi');
+  const MORE = new RegExp(`((?:さらに|もう|追加で|再度)[^\\d\\n。]{0,10})(${TR})`, 'g');
+
+  function detect(text) {
+    const m = normalize(text).match(new RegExp(`(${R})\\s*(?:人分|人前|名分)`));
+    if (!m) return null;
+    const a = range(m[1], 1); return a.reduce((x, y) => x + y) / a.length;
+  }
+
+  /* 1行ずつ [{t, k}] に分ける。k: 'q' 分量 / 'w' レンジ */
+  function convert(text, src, home, homeW) {
+    const k = home / src, info = { qty: 0, range: 0 };
+    const lines = text.replace(/\r/g, '').split('\n');
+    const single = lines.filter(x => x.trim()).length === 1;
+    const out = lines.map(raw => {
+      const line = normalize(raw); let parts = [{ t: line }];
+      const split = (re, fn) => {
+        parts = parts.flatMap(p => {
+          if (p.k || p.keep) return [p];
+          const r = []; let i = 0;
+          for (const m of p.t.matchAll(re)) {
+            const x = fn(m, p.t); if (!x) continue;
+            if (m.index > i) r.push({ t: p.t.slice(i, m.index) });
+            r.push(...x); i = m.index + m[0].length;
+          }
+          if (i < p.t.length) r.push({ t: p.t.slice(i) });
+          return r;
+        });
+      };
+      let ratioW = 0;
+      split(WATT, (m, s) => {
+        if (/トースター|オーブン(?!レンジ)|ホットプレート|グリル/.test(s.slice(Math.max(0, m.index - 14), m.index))) return null;
+        ratioW = m[1] / homeW; if (ratioW === 1) return [{ t: m[0], keep: 1 }];
+        info.range++;
+        return [{ t: homeW + 'W', k: 'w' }, { t: m[2], keep: 1 }, { t: timeRange(m[3], ratioW), k: 'w' }];
+      });
+      if (ratioW && ratioW !== 1) split(MORE, m => [{ t: m[1], keep: 1 }, { t: timeRange(m[2], ratioW), k: 'w' }]);
+      if (k !== 1) {
+        split(QTY, (m, s) => {
+          const r = convertQty(m.groups, k, src, home); if (!r) return null;
+          info.qty++;
+          const about = !r[1] && !/約\s*$/.test(s.slice(0, m.index));
+          return [{ t: (about ? '約' : '') + r[0], k: 'q' }];
+        });
+        if (!/手順|作り方|工程|step/i.test(line))
+          split(new RegExp(`${single ? '(?<=^|' : '(?<='}[^\\d\\s][\\s:：…]+)(${R})\\s*$`, 'g'), m => {
+            info.qty++; const [s, ok] = join(range(m[1], k).map(frac), '', ''); return [{ t: (ok ? '' : '約') + s, k: 'q' }];
+          });
+      }
+      return parts;
+    });
+    return { lines: out, info };
+  }
+  const plain = r => r.lines.map(l => l.map(p => p.t).join('')).join('\n');
+  return { convert, plain, detect, time, round10, frac };
+})();
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'uchi-size-v1';
+let S = { tab: 'recipe', src: 2, home: 4, auto: null, text: '', wSrc: 600, wHome: 500, sec: 180 };
+try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const half = s => s.replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^\d.]/g, '');
+const setv = (el, v) => { if (document.activeElement !== el && el.value !== '' + v) el.value = v; };
+
+/* ---- 分量 ---- */
+let last = null;
+function drawRecipe() {
+  setv($('src'), +S.src.toFixed(2)); setv($('home'), +S.home.toFixed(2)); setv($('txt'), S.text);
+  const k = S.home / S.src, [f, ok] = Core.frac(k);
+  $('ratio').textContent = k === 1 ? 'レシピのままの分量です' : `分量は${ok ? '' : '約'}${f}倍`;
+  const has = S.text.trim() !== '';
+  last = Core.convert(S.text, S.src, S.home, S.wHome);
+  $('out').replaceChildren(...(has ? last.lines : []).map(l => {
+    const li = document.createElement('li');
+    if (!l.some(p => p.t.trim())) li.className = 'gap';
+    for (const p of l) {
+      if (!p.k) { li.append(p.t); continue; }
+      const b = document.createElement('b'); b.className = p.k; b.textContent = p.t; li.append(b);
+    }
+    return li;
+  }));
+  $('out').hidden = $('copy').hidden = !has;
+  const i = last.info;
+  $('note').textContent = !has ? '材料をまるごと貼っても、「牛乳 200ml」のように1行だけ打っても変換できます。'
+    : i.range && k !== 1 ? `レンジの時間は${S.wHome}Wに直しただけで、量が変わったぶんは入っていません。`
+    : !i.qty && !i.range && k !== 1 ? '変換できる分量が見つかりませんでした。「200g」「大さじ1」「2個」のように単位を付けてください。' : '';
+  $('note').hidden = !$('note').textContent;
+}
+function onText() {
+  S.text = $('txt').value; $('ocrnote').hidden = true;
+  const d = Core.detect(S.text);
+  if (d && d !== S.auto) S.src = d;
+  S.auto = d; drawRecipe(); save();
+}
+$('txt').addEventListener('input', onText);
+$('txt').addEventListener('paste', () => setTimeout(() => { $('txt').blur(); showResult(); }, 0));
+const showResult = () => { if (innerWidth < 760 && S.text.trim()) $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+$('paste').onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); if (!t) return; $('txt').value = t; onText(); showResult(); }
+  catch (e) { $('txt').focus(); }
+};
+$('clear').onclick = () => { $('txt').value = ''; onText(); if ($('pad').hidden) $('txt').focus(); };
+
+/* ボタン入力 */
+const PAD = ['7','8','9','大さじ','小さじ', '4','5','6','g','ml', '1','2','3','個','カップ', '0','1/2','1/4','本','枚', '1/3','人分','1字消す','次の行'];
+for (const k of PAD) {
+  const b = document.createElement('button'); b.textContent = k;
+  if (/^\d$/.test(k)) b.className = 'n';
+  if (k === '次の行') b.className = 'nl';
+  b.addEventListener('mousedown', e => e.preventDefault());
+  b.onclick = () => {
+    const t = $('txt'); let a = t.selectionStart, z = t.selectionEnd, w = k;
+    const before = t.value.slice(0, a);
+    if (k === '1字消す') { if (a === z) a = Math.max(0, a - 1); w = ''; }
+    else if (k === '次の行') w = '\n';
+    else if (k.includes('/') && /\d$/.test(before)) w = 'と' + k;
+    t.setRangeText(w, a, z, 'end');
+    if (t.selectionEnd === t.value.length) t.scrollTop = t.scrollHeight;
+    onText();
+  };
+  $('pad').append(b);
+}
+function pad(on) {
+  $('pad').hidden = !on; $('padbtn').setAttribute('aria-expanded', on); document.body.classList.toggle('padon', on);
+  S.pad = on; save();
+}
+$('padbtn').onclick = () => {
+  const on = $('pad').hidden; pad(on); const t = $('txt'); t.blur();
+  if (on) { t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; }
+};
+$('copy').onclick = async () => {
+  const t = Core.plain(last);
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+  $('copy').textContent = 'コピーしました'; setTimeout(() => $('copy').textContent = 'コピー', 1600);
+};
+for (const id of ['src', 'home']) {
+  const el = $(id);
+  el.addEventListener('focus', () => setTimeout(() => el.select(), 0));
+  el.addEventListener('input', () => { const v = +half(el.value); if (v > 0 && v <= 999) { S[id] = v; drawRecipe(); save(); } });
+  el.addEventListener('blur', () => setTimeout(drawRecipe, 0));
+}
+document.querySelectorAll('.step button').forEach(b => b.onclick = () => {
+  const id = b.dataset.t, d = +b.dataset.d, v = S[id];
+  const n = d > 0 ? Math.floor(v) + 1 : Math.ceil(v) - 1;
+  if (n < 1 || n > 999) return;
+  S[id] = n; drawRecipe(); save();
+});
+
+/* ---- 写真から ---- */
+let photo = null, view = 1, sel = null, from = null, job = 0;
+$('photo').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image(); im.src = url;
+  try { await im.decode(); } catch (e) { note('この写真は開けませんでした。別の写真を選んでください。'); return; }
+  const k = Math.min(1, 2600 / Math.max(im.naturalWidth, im.naturalHeight));
+  photo = document.createElement('canvas'); photo.width = im.naturalWidth * k; photo.height = im.naturalHeight * k;
+  photo.getContext('2d').drawImage(im, 0, 0, photo.width, photo.height); URL.revokeObjectURL(url);
+  sel = null; busy(false); $('shot-s').textContent = '囲まなければ、写真の全体を読み取ります';
+  const has = S.text.trim() !== ''; $('shot-add').hidden = !has; $('shot-go').textContent = has ? '入れ替える' : '読み取る';
+  $('shot').showModal(); fit();
+};
+const note = t => { $('ocrnote').textContent = t; $('ocrnote').hidden = !t; };
+const busy = on => { for (const i of ['shot-r', 'shot-add', 'shot-go']) $(i).disabled = on; };
+function fit() {
+  if (!photo || !$('shot').open) return;
+  const b = $('stage'); $('cv').style.width = $('cv').style.height = '0';
+  view = Math.min(b.clientWidth / photo.width, b.clientHeight / photo.height);
+  const c = $('cv'), d = Math.min(2, devicePixelRatio || 1);
+  c.width = photo.width * view * d; c.height = photo.height * view * d;
+  c.style.width = photo.width * view + 'px'; c.style.height = photo.height * view + 'px'; paint();
+}
+addEventListener('resize', fit);
+function paint() {
+  const c = $('cv'), g = c.getContext('2d'), k = c.width / photo.width;
+  g.drawImage(photo, 0, 0, c.width, c.height);
+  if (!sel) return;
+  const [x, y, w, h] = sel.map(v => v * k);
+  g.fillStyle = 'rgba(16,54,59,.55)'; g.beginPath(); g.rect(0, 0, c.width, c.height); g.rect(x, y, w, h); g.fill('evenodd');
+  g.strokeStyle = '#FF1F8F'; g.lineWidth = 5; g.strokeRect(x, y, w, h);
+}
+const at = e => { const r = $('cv').getBoundingClientRect(), c = (v, m) => Math.max(0, Math.min(m, v));
+  return [c((e.clientX - r.left) / view, photo.width), c((e.clientY - r.top) / view, photo.height)]; };
+$('cv').onpointerdown = e => { if ($('shot-go').disabled) return; from = at(e); $('cv').setPointerCapture(e.pointerId); };
+$('cv').onpointermove = e => {
+  if (!from) return; const p = at(e);
+  sel = [Math.min(from[0], p[0]), Math.min(from[1], p[1]), Math.abs(from[0] - p[0]), Math.abs(from[1] - p[1])]; paint();
+};
+$('cv').onpointerup = $('cv').onpointercancel = () => { from = null; if (sel && (sel[2] * view < 24 || sel[3] * view < 16)) { sel = null; paint(); } };
+$('shot-r').onclick = () => {
+  const c = document.createElement('canvas'); c.width = photo.height; c.height = photo.width;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(photo, 0, 0); photo = c; sel = null; fit();
+};
+$('shot-x').onclick = () => $('shot').close();
+$('shot').addEventListener('close', () => { job++; photo = null; });
+$('shot-go').onclick = () => read(false); $('shot-add').onclick = () => read(true);
+
+/* 影を消し、点線（……）と罫線を取りのぞいて白黒にする */
+function clean() {
+  const [x, y, w, h] = sel || [0, 0, photo.width, photo.height], k = Math.min(2, 1800 / Math.max(w, h));
+  const c = document.createElement('canvas'), W = c.width = Math.round(w * k), H = c.height = Math.round(h * k), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high'; g.drawImage(photo, x, y, w, h, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H), px = d.data, n = W * H, a = new Float32Array(n);
+  for (let i = 0; i < n; i++) a[i] = px[i * 4] * .3 + px[i * 4 + 1] * .59 + px[i * 4 + 2] * .11;
+  const box = r => {
+    const t = new Float64Array((W + 1) * (H + 1)), o = new Float32Array(n);
+    for (let j = 0; j < H; j++) { let q = 0; for (let i = 0; i < W; i++) { q += a[j * W + i]; t[(j + 1) * (W + 1) + i + 1] = t[j * (W + 1) + i + 1] + q; } }
+    for (let j = 0; j < H; j++) { const y0 = Math.max(0, j - r), y1 = Math.min(H, j + r + 1);
+      for (let i = 0; i < W; i++) { const x0 = Math.max(0, i - r), x1 = Math.min(W, i + r + 1);
+        o[j * W + i] = (t[y1 * (W + 1) + x1] - t[y0 * (W + 1) + x1] - t[y1 * (W + 1) + x0] + t[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0)); } }
+    return o;
+  };
+  const bg = box(Math.round(Math.max(W, H) / 38)), s = box(1), v = new Uint8Array(n);
+  for (let i = 0; i < n; i++) v[i] = Math.max(0, Math.min(255, (s[i] / bg[i] - .55) / .35 * 255));
+  const lab = new Int32Array(n), st = new Int32Array(n), cs = [null];
+  for (let i = 0; i < n; i++) if (v[i] < 200 && !lab[i]) {
+    const id = cs.length; let p = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; st[p++] = i; lab[i] = id;
+    while (p) { const q = st[--p], cx = q % W, cy = (q - cx) / W;
+      if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+      for (const [u, ok] of [[q - 1, cx > 0], [q + 1, cx < W - 1], [q - W, cy > 0], [q + W, cy < H - 1]])
+        if (ok && !lab[u] && v[u] < 200) { lab[u] = id; st[p++] = u; } }
+    cs.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+  }
+  const hs = cs.slice(1).map(q => Math.max(q.w, q.h)).filter(q => q > 12 && q < H / 4).sort((p, q) => p - q), ch = hs[Math.floor(hs.length * .7)] || 30;
+  const dots = cs.filter(q => q && Math.max(q.w, q.h) < ch * .32).sort((p, q) => p.x - q.x), kill = new Uint8Array(cs.length);
+  for (const q of dots) q.near = dots.filter(o => o !== q && Math.abs(o.x - q.x) < ch * 2 && Math.abs(o.y - q.y) < ch * .14).length;
+  cs.forEach((q, i) => { if (q && (q.near >= 4 || (q.w > ch * 3.5 && q.h < ch * .6) || (q.h > ch * 3.5 && q.w < ch * .6) || Math.max(q.w, q.h) < 3)) kill[i] = 1; });
+  for (let i = 0; i < n; i++) { const o = kill[lab[i]] ? 255 : v[i]; px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = o; }
+  g.putImageData(d, 0, 0); return c;
+}
+/* 読みまちがいやすい所を直す */
+function tidy(t) {
+  return t.split('\n').map(l => l.trim()
+    .replace(/[…‥]+|[.。・_ー\-]{3,}/g, '  ').replace(/\s{2,}/g, '\t').replace(/ /g, '').replace(/\t/g, ' ')
+    .replace(/[０-９／]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[大太犬][さきざ][じしぢ](?=[\s\d約])/g, '大さじ').replace(/[小少][さきざ][じしぢ](?=[\s\d約])/g, '小さじ')
+    .replace(/カ[ツッ][プブ]/g, 'カップ').replace(/(\d)[oO]/g, '$10').replace(/(\d) ?m[1lI|]/g, '$1ml')
+    .replace(/(^|[^\d])1[7\/]?\/([2-4])(?!\d)/g, '$11/$2').replace(/(^|[^\d])17([2-4])(?=個|本|枚|カップ|束|袋|丁|$)/g, '$11/$2')
+    .replace(/だし汗/g, 'だし汁').replace(/^[|｜\s]+|[|｜\s]+$/g, ''))
+    .filter(l => /[ぁ-んァ-ヶ一-龠\d]/.test(l) && !/^[ーン一\s。、・_|\-]+$/.test(l)).join('\n');
+}
+const LIB = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+const lib = () => window.Tesseract ? Promise.resolve() : new Promise((ok, ng) => {
+  const e = document.createElement('script'); e.src = LIB; e.onload = ok; e.onerror = () => { e.remove(); ng(); }; document.head.append(e); });
+async function read(add) {
+  const me = ++job, say = t => { if (me === job) $('shot-s').textContent = t; }; let w = null;
+  busy(true); say('準備しています。初めてのときは少しかかります');
+  try {
+    await lib();
+    w = await Tesseract.createWorker('jpn', 1, { logger: m => { if (m.status === 'recognizing text') say(`読み取っています ${Math.round(m.progress * 100)}%`); } });
+    if (me !== job) return;
+    await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+    const t = tidy((await w.recognize(clean())).data.text);
+    if (me !== job) return;
+    if (!t) { say('文字が見つかりませんでした。材料のところだけを囲み直してください'); busy(false); return; }
+    const x = $('txt'); x.value = add && x.value.trim() ? x.value.replace(/\s+$/, '') + '\n' + t : t;
+    $('shot').close(); onText(); note('読み取りました。1/2などの分数と材料名は、本と見比べてください。'); x.scrollTop = add ? x.scrollHeight : 0;
+  } catch (e) {
+    say(navigator.onLine ? '読み取れませんでした。もう一度お試しください' : '初めて使うときだけ、ネットにつないでください'); if (me === job) busy(false);
+  } finally { if (w) w.terminate(); }
+}
+
+/* ---- レンジ ---- */
+const SEG = { 0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg',' ':'' };
+const SHAPE = { a:'9,2 41,2 35,9 15,9', d:'15,83 35,83 41,90 9,90', g:'11,46 15,42.5 35,42.5 39,46 35,49.5 15,49.5',
+  f:'7,4 13,11 13,40 7,44.5', b:'43,4 43,44.5 37,40 37,11', e:'7,47.5 13,52 13,81 7,88', c:'43,47.5 43,88 37,81 37,52' };
+function drawSeg(s) {
+  const m = String(Math.floor(s / 60)).padStart(2, ' '), r = String(s % 60).padStart(2, '0');
+  let x = 0, h = '';
+  for (const c of m + ':' + r) {
+    if (c === ':') { h += `<rect class="on" x="${x + 6}" y="27" width="8" height="8"/><rect class="on" x="${x + 6}" y="58" width="8" height="8"/>`; x += 20; continue; }
+    for (const k in SHAPE) h += `<polygon class="${SEG[c].includes(k) ? 'on' : 'off'}" transform="translate(${x} 0)" points="${SHAPE[k]}"/>`;
+    x += 50;
+  }
+  $('seg').setAttribute('viewBox', `0 0 ${x} 92`); $('seg').innerHTML = h;
+  $('seg').setAttribute('aria-label', Core.time(s));
+}
+const WS = { wSrc: [500, 600, 700, 800, 1000, 1200, 1500], wHome: [500, 600, 700, 800, 900, 950, 1000] };
+function buildWatts(boxId, key) {
+  const box = $(boxId);
+  for (const w of WS[key]) {
+    const b = document.createElement('button'); b.textContent = w + 'W'; b.dataset.w = w;
+    b.onclick = () => { S[key] = w; drawRange(); drawRecipe(); save(); }; box.append(b);
+  }
+  const i = document.createElement('input'); i.inputMode = 'numeric'; i.placeholder = 'ほか'; i.maxLength = 5; i.autocomplete = 'off';
+  i.setAttribute('aria-label', 'ほかのワット数');
+  i.addEventListener('focus', () => i.select());
+  i.addEventListener('input', () => { const v = +half(i.value); if (v >= 100 && v <= 3000) { S[key] = v; drawRange(); drawRecipe(); save(); } });
+  i.addEventListener('blur', () => setTimeout(drawRange, 0));
+  box.append(i);
+}
+function drawRange() {
+  const ex = S.sec * S.wSrc / S.wHome, r = Core.round10(ex);
+  $('lcd-w').textContent = `うちの${S.wHome}Wなら`;
+  drawSeg(Math.min(r, 5999));
+  $('exact').textContent = !S.sec ? 'レシピの時間を入れてください' : Math.round(ex) !== r ? `計算どおりだと${Core.time(ex)}` : 'ぴったりの時間です';
+  setv($('min'), Math.floor(S.sec / 60)); setv($('sec'), S.sec % 60);
+  for (const [id, key] of [['w-src', 'wSrc'], ['w-home', 'wHome']]) {
+    $(id).querySelectorAll('button').forEach(b => { const on = +b.dataset.w === S[key]; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); });
+    const i = $(id).querySelector('input'), other = !WS[key].includes(S[key]);
+    i.classList.toggle('sel', other); setv(i, other ? S[key] + 'W' : '');
+  }
+}
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+  const d = +b.dataset.s; S.sec = d ? Math.min(3599, S.sec + d) : 0; drawRange(); save();
+});
+for (const id of ['min', 'sec']) {
+  const el = $(id);
+  el.addEventListener('focus', () => setTimeout(() => el.select(), 0));
+  el.addEventListener('input', () => {
+    S.sec = Math.min(3599, Math.round((+half($('min').value) || 0) * 60 + (+half($('sec').value) || 0))); drawRange(); save();
+  });
+  el.addEventListener('blur', () => setTimeout(drawRange, 0));
+}
+
+/* ---- 切り替え ---- */
+function tab(t) {
+  S.tab = t;
+  for (const n of ['recipe', 'range']) { $('p-' + n).hidden = n !== t; $('t-' + n).setAttribute('aria-selected', n === t); }
+  scrollTo(0, 0); save();
+}
+$('t-recipe').onclick = () => tab('recipe'); $('t-range').onclick = () => tab('range');
+buildWatts('w-src', 'wSrc'); buildWatts('w-home', 'wHome');
+drawRecipe(); drawRange(); pad(!!S.pad); tab(S.tab);
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

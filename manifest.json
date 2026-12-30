@@ -1,0 +1,16 @@
+{
+  "name": "うちサイズ",
+  "short_name": "うちサイズ",
+  "description": "レシピの分量と電子レンジの時間を、うちの人数・うちのワット数に変換します。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3FBFC",
+  "theme_color": "#F3FBFC",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
