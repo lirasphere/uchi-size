@@ -60,7 +60,9 @@ textarea:focus{outline:0;border-color:var(--ink)}
 textarea::placeholder{color:#6F8C90;opacity:1}
 #out{list-style:none;padding:0;font-size:18px;line-height:1.55;border-top:2px solid var(--ink)}
 #out li{padding:9px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-#out li.gap{padding:5px;}
+#out li.gap{padding:5px}
+#out li.head{font-size:16px;font-weight:700;padding-top:20px;border-bottom:2px solid var(--ink)}
+#out li.head:first-child{padding-top:9px}
 #out b{font-family:var(--num);font-weight:700;color:var(--pink)}
 #out b.s{font-size:15px;font-weight:600;color:var(--ink)}
 #out b.w{color:var(--ink);background:var(--lcd);border-radius:5px;padding:1px 5px}
@@ -311,10 +313,31 @@ const Core = (() => {
     const a = range(m[1], 1); return a.reduce((x, y) => x + y) / a.length;
   }
 
+  /* 材料名と分量が別々の行なら1行にまとめ、「---」や「↓」だけの行は省く */
+  const WORDS = '適量|適宜|少々|少量|お好みの量|お好み量|お好みで|お好み|好みで|ひとつまみ|ふたつまみ|たっぷり|半分';
+  const FILL = new RegExp(`[(（][^)）]*[)）]|${WORDS}|\\d+(?:\\.\\d+)?\\s*(?:cm|mm|センチ|振り|ふり|回し|周)角?|約|各|くらい|ぐらい|ほど|程度|強|弱|分|または|[\\s・、,+〜]`, 'gi');
+  const isAmount = l => { const t = normalize(l).trim(); return t !== '' && t.replace(QTY, '').replace(FILL, '') === ''; };
+  const hasAmount = l => normalize(l).search(QTY) >= 0 || new RegExp(WORDS).test(l);
+  function layout(text) {
+    const src = text.replace(/\r/g, '').split('\n').filter(l => !l.trim() || !/^[\s\-ー―─–—=＝_*＊・.…↓↑→⇩⇓▼▽~～〜]+$/.test(l));
+    const out = [];
+    for (let i = 0; i < src.length; i++) {
+      const l = src[i].trim();
+      if (!l) { if (out.length && out[out.length - 1]) out.push(''); continue; }
+      let j = i + 1; while (j < src.length && !src[j].trim()) j++;
+      if (j < src.length && l.length <= 30 && !/[。！？!?]$|^\d+[.．)）]?$/.test(l) && !hasAmount(l) && isAmount(src[j])) { out.push(l + '　' + src[j].trim()); i = j; }
+      else out.push(src[i]);
+    }
+    while (out.length && !out[out.length - 1]) out.pop();
+    return out;
+  }
+  const isHead = l => /^\s*(?:[◆◇★☆●○■□▲△【<＜]|(?:材料|作り方|手順)(?:$|[\s　(（:：]))/.test(l) && l.length <= 24 && !/。/.test(l)
+    && !hasAmount(l.replace(/^\s*材料.*$/, ''));
+
   /* 1行ずつ [{t, k}] に分ける。k: 'q' 分量 / 'w' レンジ */
   function convert(text, src, home, homeW) {
     const k = home / src, info = { qty: 0, range: 0 };
-    const lines = text.replace(/\r/g, '').split('\n');
+    const lines = layout(text);
     const single = lines.filter(x => x.trim()).length === 1;
     const out = lines.map(raw => {
       const line = normalize(raw); let parts = [{ t: line }];
@@ -353,6 +376,7 @@ const Core = (() => {
             info.qty++; const [s, ok] = join(range(m[1], k).map(frac), '', ''); return [{ t: (ok ? '' : '約') + s, k: 'q' }];
           });
       }
+      parts.head = isHead(raw);
       return parts;
     });
     return { lines: out, info };
@@ -380,7 +404,7 @@ function drawRecipe() {
   last = Core.convert(S.text, S.src, S.home, S.wHome);
   $('out').replaceChildren(...(has ? last.lines : []).map(l => {
     const li = document.createElement('li');
-    if (!l.some(p => p.t.trim())) li.className = 'gap';
+    if (!l.some(p => p.t.trim())) li.className = 'gap'; else if (l.head) li.className = 'head';
     for (const p of l) {
       if (!p.k) { li.append(p.t); continue; }
       const b = document.createElement('b'); b.className = p.k; b.textContent = p.t; li.append(b);
