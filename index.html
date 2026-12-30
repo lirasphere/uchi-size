@@ -82,9 +82,10 @@ textarea::placeholder{color:#6F8C90;opacity:1}
 #shot{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:var(--panel);color:var(--ink);
   padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
 #shot[open]{display:flex;flex-direction:column;gap:12px}
-#shot h2{text-align:center;font-size:17px}
+#shot h2{outline:0;text-align:center;font-size:17px}
 #stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-#cv{touch-action:none;display:block;border-radius:6px}
+#shot,#stage,#cv{touch-action:none;-webkit-user-select:none;user-select:none}
+#cv{display:block;border-radius:6px}
 #shot-s{text-align:center;font-size:15px;min-height:1.6em}
 .acts{display:flex;gap:8px;max-width:520px;width:100%;margin:0 auto}
 .acts button{flex:1;height:52px;padding:0}
@@ -178,7 +179,7 @@ nav button[aria-selected=true]{background:var(--ink);color:#fff}
 </main>
 
 <dialog id="shot" aria-labelledby="shot-t">
-  <h2 id="shot-t">材料のところを指で囲んでください</h2>
+  <h2 id="shot-t" tabindex="-1" autofocus>材料のところを指で囲んでください</h2>
   <div id="stage"><canvas id="cv"></canvas></div>
   <p id="shot-s" role="status"></p>
   <div class="acts"><button class="small" id="shot-x">やめる</button><button class="small" id="shot-r">回す</button><button class="small" id="shot-add">続きに足す</button><button class="small go" id="shot-go">読み取る</button></div>
@@ -489,7 +490,7 @@ document.querySelectorAll('.step button').forEach(b => b.onclick = () => {
 });
 
 /* ---- 写真から ---- */
-let photo = null, view = 1, sel = null, from = null, job = 0;
+let photo = null, view = 1, sel = null, job = 0;
 $('photo').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0]; $('file').value = ''; if (!f) return;
@@ -498,7 +499,7 @@ $('file').onchange = async () => {
   const k = Math.min(1, 2600 / Math.max(im.naturalWidth, im.naturalHeight));
   photo = document.createElement('canvas'); photo.width = im.naturalWidth * k; photo.height = im.naturalHeight * k;
   photo.getContext('2d').drawImage(im, 0, 0, photo.width, photo.height); URL.revokeObjectURL(url);
-  sel = null; busy(false); $('shot-s').textContent = '囲まなければ、写真の全体を読み取ります';
+  sel = null; fingers.clear(); act = null; busy(false); hint();
   const has = S.text.trim() !== ''; $('shot-add').hidden = !has; $('shot-go').textContent = has ? '入れ替える' : '読み取る';
   $('shot').showModal(); fit();
 };
@@ -519,19 +520,72 @@ function paint() {
   if (!sel) return;
   const [x, y, w, h] = sel.map(v => v * k);
   g.fillStyle = 'rgba(16,54,59,.55)'; g.beginPath(); g.rect(0, 0, c.width, c.height); g.rect(x, y, w, h); g.fill('evenodd');
-  g.strokeStyle = '#FF1F8F'; g.lineWidth = 5; g.strokeRect(x, y, w, h);
+  g.strokeStyle = '#FF1F8F'; const d = c.width / (photo.width * view); g.lineWidth = 3 * d; g.strokeRect(x, y, w, h);
+  for (const [a, b] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
+    g.beginPath(); g.arc(lim(a, 9 * d, c.width - 9 * d), lim(b, 9 * d, c.height - 9 * d), 8 * d, 0, 7); g.fillStyle = '#fff'; g.fill(); g.stroke();
+  }
 }
 const at = e => { const r = $('cv').getBoundingClientRect(), c = (v, m) => Math.max(0, Math.min(m, v));
   return [c((e.clientX - r.left) / view, photo.width), c((e.clientY - r.top) / view, photo.height)]; };
-$('cv').onpointerdown = e => { if ($('shot-go').disabled) return; from = at(e); $('cv').setPointerCapture(e.pointerId); };
-$('cv').onpointermove = e => {
-  if (!from) return; const p = at(e);
-  sel = [Math.min(from[0], p[0]), Math.min(from[1], p[1]), Math.abs(from[0] - p[0]), Math.abs(from[1] - p[1])]; paint();
+/* 1本指: 囲む・角や辺をつまむ・中を持って動かす　2本指: 四角を広げる・縮める */
+const fingers = new Map(); let act = null, act0 = null;
+const lim = (v, a, b) => Math.max(a, Math.min(b, v));
+function setSel(x0, y0, x1, y1) { sel = [x0, y0, x1 - x0, y1 - y0]; paint(); hint(); }
+const hint = () => { if (!$('shot-go').disabled) $('shot-s').textContent = sel ? '2本指か、四角の角で大きさを変えられます' : '囲まなければ、写真の全体を読み取ります'; };
+function grab(p) {
+  if (!sel) return null;
+  const [x, y, w, h] = sel, m = 26 / view, ix = Math.min(m, w / 3), iy = Math.min(m, h / 3);
+  if (p[0] < x - m || p[0] > x + w + m || p[1] < y - m || p[1] > y + h + m) return null;
+  return { l: p[0] < x + ix, r: p[0] > x + w - ix, t: p[1] < y + iy, b: p[1] > y + h - iy };
+}
+$('stage').onpointerdown = e => {
+  if ($('shot-go').disabled || !photo || (e.pointerType === 'mouse' && e.button)) return;
+  if (!fingers.size) act = null;
+  if (fingers.size >= 2) return;
+  try { $('stage').setPointerCapture(e.pointerId); } catch (x) {}
+  fingers.set(e.pointerId, at(e));
+  if (fingers.size === 1) { const p = at(e); act0 = sel && [...sel]; act = { m: 'one', p, g: grab(p) }; }
+  else if (act && act.m === 'one') {
+    sel = act0 && [...act0]; /* 1本目が触れた瞬間のずれを取り消す */
+    act = { m: 'two', f: [...fingers.values()], s: act0 }; paint();
+  }
 };
-$('cv').onpointerup = $('cv').onpointercancel = () => { from = null; if (sel && (sel[2] * view < 24 || sel[3] * view < 16)) { sel = null; paint(); } };
+$('stage').onpointermove = e => {
+  if (!fingers.has(e.pointerId) || !act || !photo) return;
+  const p = at(e), W = photo.width, H = photo.height, mw = Math.min(W, 40 / view), mh = Math.min(H, 28 / view); fingers.set(e.pointerId, p);
+  if (act.m === 'two' && fingers.size === 2) {
+    const [a, b] = [...fingers.values()], [a0, b0] = act.f;
+    if (!act.s) {
+      if (Math.abs(a[0] - b[0]) >= mw && Math.abs(a[1] - b[1]) >= mh) setSel(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]));
+      return;
+    }
+    const [x, y, w, h] = act.s;
+    const axis = (k, o, len, max, min) => { /* 指の開き具合と、指の真ん中の動きを四角に反映する */
+      const grow = Math.abs(a[k] - b[k]) - Math.abs(a0[k] - b0[k]), mid = o + len / 2 + (a[k] + b[k] - a0[k] - b0[k]) / 2, n = Math.max(min, len + grow);
+      const lo = lim(mid - n / 2, 0, max - min); return [lo, lim(mid + n / 2, lo + min, max)];
+    };
+    const [x0, x1] = axis(0, x, w, W, mw), [y0, y1] = axis(1, y, h, H, mh); setSel(x0, y0, x1, y1);
+  } else if (act.m === 'one') {
+    const dx = p[0] - act.p[0], dy = p[1] - act.p[1], g = act.g;
+    if (!act.go && Math.hypot(dx, dy) * view < 8) return; act.go = true;
+    if (!g) { setSel(Math.min(act.p[0], p[0]), Math.min(act.p[1], p[1]), Math.max(act.p[0], p[0]), Math.max(act.p[1], p[1])); return; }
+    let [x0, y0, w, h] = act0, x1 = x0 + w, y1 = y0 + h;
+    if (!g.l && !g.r && !g.t && !g.b) { const mx = lim(dx, -x0, W - x1), my = lim(dy, -y0, H - y1); setSel(x0 + mx, y0 + my, x1 + mx, y1 + my); return; }
+    if (g.l) x0 = lim(x0 + dx, 0, x1 - mw); else if (g.r) x1 = lim(x1 + dx, x0 + mw, W);
+    if (g.t) y0 = lim(y0 + dy, 0, y1 - mh); else if (g.b) y1 = lim(y1 + dy, y0 + mh, H);
+    setSel(x0, y0, x1, y1);
+  }
+};
+const lift = e => {
+  if (!fingers.delete(e.pointerId)) return;
+  if (act && act.m === 'one' && !act.g && sel && (sel[2] * view < 24 || sel[3] * view < 16)) { sel = act0; if (photo) { paint(); hint(); } }
+  act = null; /* 2本指のあと片方が残っても、四角を描き始めない */
+};
+$('stage').onpointerup = $('stage').onpointercancel = lift;
+for (const t of ['gesturestart', 'gesturechange']) $('shot').addEventListener(t, e => e.preventDefault());
 $('shot-r').onclick = () => {
   const c = document.createElement('canvas'); c.width = photo.height; c.height = photo.width;
-  const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(photo, 0, 0); photo = c; sel = null; fit();
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(photo, 0, 0); photo = c; sel = null; fit(); hint();
 };
 $('shot-x').onclick = () => $('shot').close();
 $('shot').addEventListener('close', () => { job++; photo = null; });
