@@ -62,6 +62,7 @@ textarea::placeholder{color:#6F8C90;opacity:1}
 #out li{padding:9px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #out li.gap{padding:5px;}
 #out b{font-family:var(--num);font-weight:700;color:var(--pink)}
+#out b.s{font-size:15px;font-weight:600;color:var(--ink)}
 #out b.w{color:var(--ink);background:var(--lcd);border-radius:5px;padding:1px 5px}
 .note{font-size:14px;color:var(--soft);margin-top:10px}
 
@@ -254,6 +255,15 @@ const Core = (() => {
     return [`大さじ${w}と小さじ${s}`, ok];
   }
 
+  /* 大さじ4を超えたら、mlと計量カップ（200ml）でも出す */
+  function cups(ts) {
+    if (Math.max(...ts) <= 12.05) return '';
+    const ml = ts.map(t => Math.round(t * 5)), s = [...new Set(ml)].join('〜') + 'ml';
+    if (ts.length > 1 || ml[0] < 100) return `（${s}）`;
+    const q = Math.floor(ml[0] / 50) / 4, rest = ml[0] - q * 200;
+    return `（${s}・${frac(q)[0]}カップ${rest > 1 ? 'と' + spoon(rest / 5)[0] : ''}）`;
+  }
+
   const range = (s, k, half) => s.split('〜').map(x => (val(x) + (half ? .5 : 0)) * k);
   function join(list, pre, post) {
     const s = [...new Set(list.map(x => x[0]))].join('〜');
@@ -269,7 +279,7 @@ const Core = (() => {
     if (g.sp || g.ab) {
       const big = /大|おお/.test(g.spU || g.abU), a = range(g.sp || g.ab, k * (big ? 3 : 1));
       if (g.spH) a[a.length - 1] += .5 * k * (big ? 3 : 1);
-      return join(a.map(spoon), '', '');
+      return [...join(a.map(spoon), '', ''), cups(a)];
     }
     if (g.cup) return join(range(g.cup, k, g.cupH).map(frac), 'カップ', '');
     if (g.met) return [range(g.met, k).map(dec).join('〜') + g.metU, true];
@@ -334,7 +344,9 @@ const Core = (() => {
           const r = convertQty(m.groups, k, src, home); if (!r) return null;
           info.qty++;
           const about = !r[1] && !/約\s*$/.test(s.slice(0, m.index));
-          return [{ t: (about ? '約' : '') + r[0], k: 'q' }];
+          const p = [{ t: (about ? '約' : '') + r[0], k: 'q' }];
+          if (r[2] && !/^\s*[(（]/.test(s.slice(m.index + m[0].length))) p.push({ t: r[2], k: 's' });
+          return p;
         });
         if (!/手順|作り方|工程|step/i.test(line))
           split(new RegExp(`${single ? '(?<=^|' : '(?<='}[^\\d\\s][\\s:：…]+)(${R})\\s*$`, 'g'), m => {
